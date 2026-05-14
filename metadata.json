@@ -1,0 +1,10 @@
+{
+  "name": "Shree Ram Classes",
+  "description": "Student management website frontend for Shree Ram Classes coaching institute.",
+  "requestFramePermissions": [
+    "camera"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

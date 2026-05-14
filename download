@@ -1,0 +1,414 @@
+import React, { useState, useRef, useEffect } from 'react';
+import { ChevronDown, Search, Camera, Upload, X, Check, Megaphone, Receipt } from 'lucide-react';
+import { Button } from '../components/Button';
+import { Input } from '../components/Input';
+import { SelectBox } from '../components/SelectBox';
+
+export const RegistrationScreen = ({ students, editStudentId }: any) => {
+  const [regType, setRegType] = useState(editStudentId ? 'new' : 'new');
+  const [showImgOpts, setShowImgOpts] = useState(false);
+  const [showSearchDrop, setShowSearchDrop] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isDemo, setIsDemo] = useState(false);
+  
+  const editData = editStudentId ? students.find((s:any) => s.id === editStudentId) : null;
+  const [name, setName] = useState(editData?.name || '');
+  const [father, setFather] = useState(editData?.father || '');
+  const [parentName, setParentName] = useState(editData?.parentName || '');
+  const [gender, setGender] = useState(editData?.gender || 'Male');
+  const [contact, setContact] = useState(editData?.contact || '');
+  const [address, setAddress] = useState(editData?.address || '');
+  const [fullAddress, setFullAddress] = useState('');
+
+  const [materials, setMaterials] = useState<string[]>(editData?.materials ? editData.materials.split(', ') : []);
+
+  const isDuplicate = !editData && name && father && students.some((s:any) => 
+    s.name.toLowerCase() === name.toLowerCase() &&
+    s.father.toLowerCase() === father.toLowerCase() &&
+    s.gender === gender &&
+    s.contact === contact &&
+    s.address.toLowerCase() === address.toLowerCase()
+  );
+
+  const toggleMaterial = (m: string) => {
+    if (materials.includes(m)) {
+      setMaterials(materials.filter(x => x !== m));
+    } else {
+      setMaterials([...materials, m]);
+    }
+  };
+
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [photo, setPhoto] = useState<string | null>(null);
+
+  const startCamera = async () => {
+    setShowImgOpts(false);
+    try {
+      const mediaStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      setStream(mediaStream);
+    } catch (err) {
+      console.error("Error accessing camera:", err);
+      alert("Could not access camera");
+    }
+  };
+
+  useEffect(() => {
+    if (videoRef.current && stream) {
+      videoRef.current.srcObject = stream;
+    }
+  }, [stream]);
+
+  const capturePhoto = () => {
+    if (videoRef.current) {
+      const canvas = document.createElement('canvas');
+      canvas.width = videoRef.current.videoWidth;
+      canvas.height = videoRef.current.videoHeight;
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(videoRef.current, 0, 0, canvas.width, canvas.height);
+        setPhoto(canvas.toDataURL('image/png'));
+        stopCamera();
+      }
+    }
+  };
+
+  const stopCamera = () => {
+    if (stream) {
+      stream.getTracks().forEach(track => track.stop());
+      setStream(null);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      stopCamera();
+    }
+  }, []);
+  
+  const todayDate = new Date();
+  const today = todayDate.toISOString().split('T')[0];
+  const nextDateObj = new Date(todayDate.getTime());
+  nextDateObj.setMonth(nextDateObj.getMonth() + 1);
+  const nextMonth = nextDateObj.toISOString().split('T')[0];
+
+  const [demoDays, setDemoDays] = useState('3');
+  const [admissionDate, setAdmissionDate] = useState(editData?.admDate || today);
+  const [depositAmount, setDepositAmount] = useState(editData?.deposit || '');
+
+  useEffect(() => {
+    if (isDemo) {
+        const tD = new Date(admissionDate);
+        tD.setDate(tD.getDate() + (parseInt(demoDays) || 3));
+        setLastDate(tD.toISOString().split('T')[0]);
+    } else {
+        const d = new Date(admissionDate);
+        d.setMonth(d.getMonth() + 1);
+        setLastDate(editData?.lastDate || d.toISOString().split('T')[0]);
+    }
+  }, [isDemo, demoDays, admissionDate, editData]);
+
+  const calculatedNextDate = isDemo ? (() => { const d = new Date(today); d.setDate(d.getDate() + 3); return d.toISOString().split('T')[0]; })() : nextMonth;
+  const [lastDate, setLastDate] = useState(editData?.lastDate || calculatedNextDate);
+
+  const [showSubmitAnim, setShowSubmitAnim] = useState(false);
+
+  const handleSubmit = () => {
+    setShowSubmitAnim(true);
+    setTimeout(() => {
+      setShowSubmitAnim(false);
+      setName('');
+      setFather('');
+      setParentName('');
+      setGender('Male');
+      setContact('');
+      setAddress('');
+      setFullAddress('');
+      setMaterials([]);
+      setIsDemo(false);
+      setDemoDays('3');
+      setDepositAmount('');
+      setAdmissionDate(today);
+      setPhoto(null);
+    }, 1500);
+  };
+
+  const filteredStudents = students.filter((s:any) => 
+    s.id.includes(searchQuery) || s.name.toLowerCase().includes(searchQuery.toLowerCase()) || s.contact.includes(searchQuery)
+  );
+
+  return (
+    <div className="space-y-8 pb-12 animate-in fade-in duration-500 relative">
+      <div className="flex flex-col space-y-2">
+        <h1 className="text-3xl font-sans font-bold text-black">{editData ? 'Edit Registration' : 'Student Registration'}</h1>
+        <p className="text-gray-500 font-sans text-sm">Enroll a new student or update admission offers.</p>
+      </div>
+
+      {/* Registration Options */}
+      {!editData && (
+        <div className="flex flex-wrap gap-4 bg-white p-2 rounded-full border border-gray-200 shadow-sm w-fit">
+          {[
+            { id: 'new', label: 'New Registration' },
+            { id: 'old', label: 'Details from Old Registration' },
+            { id: 'offer', label: 'Set Offer for Admission' }
+          ].map(opt => (
+            <button 
+              key={opt.id}
+              onClick={() => setRegType(opt.id)}
+              className={`px-6 py-2.5 rounded-full font-sans font-bold text-sm transition-all ${regType === opt.id ? 'bg-brand-red text-white shadow-md' : 'text-gray-600 hover:bg-gray-100'}`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {regType === 'old' && !editData && (
+        <div className="bg-white rounded-[2rem] p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 flex flex-col gap-6 relative">
+           <h3 className="text-xl font-bold font-sans">Search Old Registration</h3>
+           <div className="relative">
+             <div 
+               className="w-full p-4 border border-gray-200 rounded-xl bg-gray-50 cursor-pointer flex justify-between items-center hover:border-gray-300 transition-colors"
+               onClick={() => setShowSearchDrop(!showSearchDrop)}
+             >
+                <span className="text-gray-500 font-sans">Select old student...</span>
+                <ChevronDown className="w-5 h-5 text-gray-400" />
+             </div>
+             {showSearchDrop && (
+               <div className="absolute top-full mt-2 w-full bg-white border border-gray-200 rounded-xl shadow-xl z-20 overflow-hidden flex flex-col">
+                  <div className="p-3 border-b border-gray-100 bg-gray-50 sticky top-0">
+                    <div className="relative">
+                      <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                      <input 
+                        type="text" 
+                        autoFocus
+                        placeholder="Search by ID, Name or Mobile..."
+                        className="w-full pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:border-brand-red focus:ring-1 focus:ring-brand-red"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                  <div className="max-h-60 overflow-y-auto">
+                    {filteredStudents.map((s:any) => (
+                      <div key={s.id} onClick={() => {
+                        setRegType('new');
+                        setShowSearchDrop(false);
+                      }} className="px-4 py-3 hover:bg-brand-red hover:text-white cursor-pointer border-b border-gray-50 last:border-0 font-sans text-sm flex flex-col gap-1 transition-colors group">
+                         <div className="font-bold group-hover:text-white">Reg Id-{s.id} | {s.name}</div>
+                         <div className="text-xs text-gray-500 group-hover:text-white/80">Mobile: {s.contact} | City: {s.address} | Due Fee: {s.dueFees}</div>
+                      </div>
+                    ))}
+                    {filteredStudents.length === 0 && <div className="p-4 text-center text-sm text-gray-500 font-sans">No records found.</div>}
+                  </div>
+               </div>
+             )}
+           </div>
+        </div>
+      )}
+
+      {regType === 'new' && (
+        <div className="bg-white rounded-[2rem] p-4 sm:p-6 md:p-8 shadow-sm border border-gray-100 flex flex-col gap-8">
+          
+          {/* Top Form Grid */}
+          <div className="grid grid-cols-1 xl:grid-cols-4 gap-8">
+            
+            {/* Image Placeholder */}
+            <div className="xl:col-span-1 relative">
+              {stream ? (
+                <div className="flex flex-col items-center justify-center h-48 xl:h-full min-h-[12rem] bg-black rounded-3xl overflow-hidden relative">
+                   <video ref={videoRef} autoPlay playsInline className="w-full h-full object-cover" />
+                   <button onClick={capturePhoto} className="absolute bottom-4 w-12 h-12 bg-white rounded-full border-4 border-gray-300 shadow-lg flex items-center justify-center hover:bg-gray-100 z-10"></button>
+                   <button onClick={stopCamera} className="absolute top-4 right-4 w-8 h-8 bg-black/50 text-white rounded-full flex items-center justify-center hover:bg-black/80 z-10"><X className="w-4 h-4"/></button>
+                </div>
+              ) : photo ? (
+                <div className="flex flex-col items-center justify-center h-48 xl:h-full min-h-[12rem] bg-brand-offwhite border-2 border-solid border-gray-200 rounded-3xl relative overflow-hidden group">
+                   <img src={photo} alt="Student" className="w-full h-full object-cover" />
+                   <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-2">
+                      <button onClick={() => setPhoto(null)} className="px-3 py-1.5 bg-brand-red text-white text-sm font-bold rounded-lg shadow-sm">Remove</button>
+                   </div>
+                </div>
+              ) : (
+                <div 
+                  onClick={() => setShowImgOpts(!showImgOpts)}
+                  className="flex flex-col items-center justify-center h-48 xl:h-full min-h-[12rem] bg-brand-offwhite border-2 border-dashed border-gray-300 hover:border-brand-red rounded-3xl cursor-pointer transition-colors group"
+                >
+                  <Camera className="w-10 h-10 text-gray-400 group-hover:text-brand-red mb-3 transition-colors" />
+                  <span className="font-sans font-semibold text-sm text-gray-500 group-hover:text-brand-red text-center px-4">Upload or<br/>Open Camera</span>
+                </div>
+              )}
+              {showImgOpts && !stream && !photo && (
+                <div className="absolute top-full mt-2 left-0 w-full bg-white border border-gray-100 rounded-xl shadow-lg z-10 overflow-hidden flex flex-col">
+                  {/* File input for upload */}
+                  <label className="px-4 py-3 text-left text-sm font-semibold font-sans hover:bg-gray-50 flex items-center gap-2 border-b border-gray-50 cursor-pointer">
+                    <Upload className="w-4 h-4"/> Upload Image
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => {
+                      if(e.target.files && e.target.files[0]) {
+                         const reader = new FileReader();
+                         reader.onload = (ev) => {
+                           setPhoto(ev.target?.result as string);
+                           setShowImgOpts(false);
+                         }
+                         reader.readAsDataURL(e.target.files[0]);
+                      }
+                    }} />
+                  </label>
+                  <button onClick={startCamera} className="px-4 py-3 text-left text-sm font-semibold font-sans hover:bg-gray-50 flex items-center gap-2"><Camera className="w-4 h-4"/> Open Camera</button>
+                </div>
+              )}
+            </div>
+
+            {/* Basic Info */}
+            <div className="xl:col-span-3 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <Input label="Student Name *" placeholder="Enter full name" value={name} onChange={(e:any) => setName(e.target.value)} />
+              <Input label="Father Name *" placeholder="Enter father's name" value={father} onChange={(e:any) => setFather(e.target.value)} />
+              <Input label="Parent Name (Optional)" placeholder="Enter parent's name" value={parentName} onChange={(e:any) => setParentName(e.target.value)} />
+              <SelectBox label="Gender *" options={['Male', 'Female', 'Other']} value={gender} onChange={(e:any) => setGender(e.target.value)} />
+              <div className="w-full">
+                <label className="block text-sm font-semibold text-gray-700 mb-1 font-sans">Mobile No *</label>
+                <div className="relative flex items-center">
+                  <span className="absolute left-4 text-gray-500 font-sans text-sm font-semibold">+91</span>
+                  <input 
+                    type="text"
+                    placeholder="ex: 98765xxxxx" 
+                    maxLength={10}
+                    value={contact} 
+                    onChange={(e:any) => {
+                      const val = e.target.value.replace(/\D/g, '');
+                      if (val.length <= 10) setContact(val);
+                    }}
+                    className="w-full pl-12 pr-4 py-2.5 bg-brand-offwhite border border-gray-200 rounded-2xl text-sm font-sans focus:outline-none focus:ring-2 focus:ring-brand-red transition-all"
+                  />
+                </div>
+              </div>
+              <Input label="City *" placeholder="City details" value={address} onChange={(e:any) => setAddress(e.target.value)} />
+              <div className="md:col-span-2 lg:col-span-3">
+                <Input label="Full Address (Optional)" placeholder="House no, Street, Landmark" value={fullAddress} onChange={(e:any) => setFullAddress(e.target.value)} />
+              </div>
+            </div>
+          </div>
+
+          {isDuplicate && (
+            <div className="bg-brand-red/10 text-brand-red p-4 border border-brand-red/20 rounded-xl flex items-start gap-3">
+               <Megaphone className="w-5 h-5 flex-shrink-0 mt-0.5" />
+               <div className="text-sm font-semibold">
+                 Duplicate detected! A student with the same Name, Father's Name, Gender, Mobile No, and City already exists.
+               </div>
+            </div>
+          )}
+
+          <hr className="border-gray-100" />
+
+          {/* Academic & Financial Data */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            {/* Left side: Assets & Materials */}
+            <div className="lg:col-span-1 space-y-6">
+              <SelectBox label="Select Subjects *" options={['Maths', 'Physics', '12 Month (12000)', 'JEE Batch']} defaultValue={editData?.subjects} />
+              
+              <div className="flex bg-gray-50 p-4 rounded-xl border border-gray-200 flex-col gap-4">
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input type="checkbox" className="w-5 h-5 rounded border-gray-300 text-brand-red focus:ring-brand-red" checked={isDemo} onChange={(e) => setIsDemo(e.target.checked)} />
+                  <span className="font-sans font-bold text-black text-sm">Register as Demo Student</span>
+                </label>
+                
+                {isDemo && (
+                  <div className="space-y-4 pt-2 border-t border-gray-200">
+                    <Input label="Demo Timeperiod (Days) *" placeholder="e.g. 3" value={demoDays} onChange={(e:any) => setDemoDays(e.target.value)} />
+                    <p className="text-xs text-brand-red font-medium">This student will automatically be marked as a demo student for the selected subject above.</p>
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2 font-sans">Select Materials</label>
+                <div className="flex flex-wrap gap-2">
+                  {['Bag, M', 'R1, M', 'Study Material Kit - A', 'Uniform'].map(m => (
+                    <button 
+                      key={m} 
+                      onClick={() => toggleMaterial(m)}
+                      className={`px-3 py-1.5 rounded-lg text-sm font-semibold transition-colors border ${materials.includes(m) ? 'bg-black text-white border-black' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}
+                    >
+                      {materials.includes(m) ? <span className="flex items-center gap-1"><Check className="w-3 h-3"/> {m}</span> : m}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {/* Middle: Financials Block */}
+            <div className="lg:col-span-1">
+              <div className="bg-gray-50 p-6 rounded-3xl border border-gray-200 h-full flex flex-col">
+                <h3 className="font-sans font-bold text-brand-red mb-4 text-center border-b border-gray-200 pb-3 flex items-center justify-center gap-2">
+                  <Receipt className="w-4 h-4" /> Amount Calculation
+                </h3>
+                <div className="space-y-3 text-sm font-sans font-medium flex flex-col flex-1 text-gray-600">
+                  <div className="flex justify-between w-full items-center"><span>Total Fees</span> <span className="text-black">{editData ? '12000' : '0'}</span></div>
+                  <div className="flex justify-between w-full items-center"><span>Discount</span> <span className="text-black">0</span></div>
+                  <div className="flex justify-between w-full items-center border-t border-gray-200 pt-2"><span className="font-bold text-gray-400">=</span> <span className="text-black font-bold">{editData ? '12000' : '0'}</span></div>
+                  <div className="flex justify-between w-full items-center"><span>Special Discount</span> <span className="text-black">0</span></div>
+                  <div className="flex justify-between w-full items-center border-t border-gray-200 pt-2 mt-auto"><span className="font-bold text-gray-400">=</span> <span className="text-black font-bold">{editData ? '12000' : '0'}</span></div>
+                  <div className="flex justify-between w-full items-center border-t-2 border-black pt-3 pb-1 text-base text-black font-bold">
+                    <span>Final Amount</span> <span>{editData ? '12000' : '0'}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right side: Dates & Scheduling */}
+            <div className="lg:col-span-1 space-y-6">
+               <Input type="date" label="Admission Date *" value={admissionDate} onChange={(e:any) => setAdmissionDate(e.target.value)} max={today} />
+               <Input 
+                 type="number" 
+                 label="Enter Deposit Rs." 
+                 placeholder="" 
+                 value={depositAmount} 
+                 onChange={(e:any) => {
+                   let val = e.target.value;
+                   if (val !== '') {
+                     const numVal = Number(val);
+                     const maxVal = 12000; // Total Amount
+                     if (numVal > maxVal) {
+                       val = maxVal.toString();
+                     } else if (numVal < 0) {
+                       val = '0';
+                     }
+                   }
+                   setDepositAmount(val);
+                 }} 
+               />
+               <Input type="number" label="Due Rs." readOnly value={12000 - (Number(depositAmount) || 0)} />
+               <Input type="date" label="Last Date (Next Deposit) *" value={lastDate} onChange={(e:any) => setLastDate(e.target.value)} />
+            </div>
+          </div>
+
+          {/* Action Row */}
+          <div className="flex justify-center mt-6">
+            <Button onClick={handleSubmit} className="w-full md:w-auto px-16 py-4 bg-green-600 hover:bg-green-700 text-white rounded-full font-bold shadow-lg shadow-green-600/20 text-lg">
+              {editData ? 'Update Registration' : `Submit ${isDemo ? 'Demo ' : ''}Registration`}
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {/* Submit Animation Overlay */}
+      {showSubmitAnim && (
+        <div className="fixed inset-0 bg-white/80 backdrop-blur-sm z-50 flex items-center justify-center animate-in fade-in zoom-in duration-300">
+          <div className="flex flex-col items-center gap-4 bg-white p-8 rounded-[2rem] shadow-2xl border border-gray-100">
+            <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
+               <Check className="w-8 h-8 text-green-600" />
+            </div>
+            <h3 className="text-2xl font-bold font-sans text-green-700">Registration Successful!</h3>
+            <p className="text-gray-500 font-sans">The student records have been saved.</p>
+          </div>
+        </div>
+      )}
+
+      {regType === 'offer' && (
+        <div className="bg-white rounded-[2rem] p-12 shadow-sm border border-gray-100 flex items-center justify-center text-gray-500 font-sans text-center">
+          <p>Set a custom admission offer block.</p>
+        </div>
+      )}
+    </div>
+  );
+};

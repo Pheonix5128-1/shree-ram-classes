@@ -1,0 +1,122 @@
+import { ChevronLeft, ChevronRight, LayoutDashboard, UserPlus, Users, IndianRupee, Activity, Receipt, Settings, ChevronDown } from 'lucide-react';
+import Logo from './Logo';
+
+export const menuSections = [
+  {
+    title: "Menu",
+    items: [
+      { id: "dashboard", label: "Home", icon: LayoutDashboard },
+      { id: "registration", label: "Registration", icon: UserPlus },
+      { id: "students", label: "Students", icon: Users },
+      { id: "payment", label: "Payment", icon: IndianRupee, subItems: [
+        { id: "payment_make", label: "Make Payment" },
+        { id: "payment_view", label: "View Deposits" }
+      ]},
+      { id: "report", label: "Report", icon: Activity },
+      { id: "dues", label: "Dues", icon: Receipt },
+      { id: "config", label: "Configuration", icon: Settings },
+    ]
+  }
+];
+
+export const Sidebar = ({ isExpanded, setIsExpanded, currentView, setCurrentView, loggedInUser }: any) => {
+  const getInitials = (name: string) => {
+    return name?.substring(0, 2).toUpperCase() || 'AD';
+  };
+
+  return (
+    <>
+      {/* Mobile Overlay */}
+      {isExpanded && (
+        <div 
+          className="fixed inset-0 bg-black/50 z-40 md:hidden"
+          onClick={() => setIsExpanded(false)}
+        />
+      )}
+      <aside 
+        className={`bg-white border-r border-gray-200 flex flex-col transition-all duration-300 ease-in-out shrink-0 h-full
+          fixed md:static inset-y-0 left-0 z-50
+          ${isExpanded ? 'w-[240px] translate-x-0' : 'w-[240px] -translate-x-full md:w-[68px] md:translate-x-0'}
+        `}
+      >
+      <div className={`h-24 flex items-center justify-between border-b border-gray-100 ${isExpanded ? 'px-6' : 'px-0 justify-center'}`}>
+        <div className={`flex shrink-0 ${!isExpanded && 'scale-75 origin-center'}`}>
+          <Logo collapsed={!isExpanded} />
+        </div>
+      </div>
+      
+      <button 
+        onClick={() => setIsExpanded(!isExpanded)}
+        className="hidden md:flex absolute -right-3 top-8 w-6 h-12 bg-white border border-gray-200 hover:border-brand-red text-black hover:text-brand-red rounded-r-lg items-center justify-center transition-colors shadow-sm z-20 cursor-pointer"
+      >
+        {isExpanded ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+      </button>
+
+      <div className="flex-1 overflow-y-auto py-6 px-4 space-y-8 scrollbar-hide">
+        {menuSections.map((section, idx) => (
+          <div key={idx}>
+            {isExpanded && <h4 className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-3 px-2 font-sans">{section.title}</h4>}
+            <div className="space-y-1">
+              {section.items.map((item) => {
+                const isPaymentGroup = currentView.startsWith('payment');
+                const active = item.id === 'payment' ? isPaymentGroup : currentView === item.id;
+                const hasSub = !!item.subItems;
+                
+                return (
+                  <div key={item.id} className="flex flex-col">
+                    <button
+                      onClick={() => setCurrentView(hasSub ? `${item.id}_make` : item.id)}
+                      className={`w-full flex items-center justify-between px-3 py-3 rounded-2xl transition-all font-sans font-semibold focus:outline-none focus:ring-2 focus:ring-gray-200
+                        ${isExpanded ? 'justify-between' : 'justify-center'}
+                        ${active 
+                          ? 'bg-brand-red text-white shadow-md' 
+                          : 'text-gray-600 hover:bg-gray-100 hover:text-black'}
+                      `}
+                      title={!isExpanded ? item.label : undefined}
+                    >
+                      <div className="flex items-center gap-3">
+                        <item.icon className="w-5 h-5 flex-shrink-0" />
+                        {isExpanded && <span className="truncate">{item.label}</span>}
+                      </div>
+                      {isExpanded && hasSub && (
+                        <ChevronDown className={`w-4 h-4 transition-transform ${active ? 'rotate-180 text-white' : 'text-gray-400'}`} />
+                      )}
+                    </button>
+                    {hasSub && active && isExpanded && (
+                      <div className="mt-2 ml-4 pl-4 border-l-2 border-gray-100 space-y-1 flex flex-col items-start pb-2">
+                        {item.subItems?.map(sub => (
+                          <button
+                            key={sub.id}
+                            onClick={(e) => { e.stopPropagation(); setCurrentView(sub.id); }}
+                            className={`w-full text-left py-2 px-3 rounded-lg text-sm font-semibold transition-colors ${currentView === sub.id ? 'text-brand-red bg-brand-red/10' : 'text-gray-500 hover:text-black hover:bg-gray-50'}`}
+                          >
+                            {sub.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="p-4 border-t border-gray-100 bg-gray-50/50">
+        <div className={`flex items-center gap-3 rounded-3xl p-2 bg-white border border-gray-200 shadow-sm transition-all ${isExpanded ? '' : 'justify-center'}`}>
+          <div className="w-10 h-10 rounded-full bg-black flex items-center justify-center text-white font-sans font-bold flex-shrink-0">
+            {getInitials(loggedInUser)}
+          </div>
+          {isExpanded && (
+            <div className="flex flex-col text-left overflow-hidden">
+              <span className="font-bold text-sm text-black truncate">{loggedInUser}</span>
+              <span className="text-xs font-medium text-gray-500 truncate">Administrator</span>
+            </div>
+          )}
+        </div>
+      </div>
+    </aside>
+    </>
+  );
+};
